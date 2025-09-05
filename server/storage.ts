@@ -176,6 +176,7 @@ export class MemStorage implements IStorage {
       id,
       sizes: insertProduct.sizes as string[],
       colors: insertProduct.colors as string[],
+        stock: insertProduct.stock ?? 0 ,
       images: insertProduct.images as string[],
       featured: insertProduct.featured || 0,
       rating: insertProduct.rating || '0.0'

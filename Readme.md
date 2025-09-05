@@ -1,6 +1,6 @@
 # Overview
 
-This is a modern e-commerce web application built as a full-stack TypeScript project. The application provides a complete online shopping experience with user authentication, product browsing, search functionality, shopping cart management, user account management, and a responsive user interface. It's designed as a luxury fashion store called "LUXE" featuring premium clothing and accessories.
+This is a modern e-commerce web application built as a full-stack TypeScript project. The application provides a complete online shopping experience with user authentication, product browsing, search functionality, shopping cart management, user account management, and a responsive user interface. It's designed as a luxury fashion store called "YB Collection" featuring premium clothing and accessories.
 
 The application follows a monorepo structure with a React frontend, Express.js backend, and in-memory storage for development. The project uses modern web technologies including Vite for development tooling, TailwindCSS for styling, and shadcn/ui for component library.
 

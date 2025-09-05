@@ -47,7 +47,7 @@ export function Header({ onSearch, onCategoryChange, selectedCategory }: HeaderP
         <div className="flex items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center space-x-2" data-testid="link-home">
-            <h1 className="text-2xl font-bold text-foreground">LUXE</h1>
+            <h1 className="text-2xl font-bold text-foreground">YB Collection</h1>
           </Link>
           
           {/* Desktop Navigation */}

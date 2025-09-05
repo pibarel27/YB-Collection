@@ -1,21 +1,26 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
+import type { Session } from "express-session";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertCartItemSchema, loginSchema, registerSchema } from "@shared/schema";
 import { z } from "zod";
 
-// Extend Express Request type to include session
+// Fix TS error by augmenting express-session module to add userId to SessionData
+import 'express-session';
+
 declare module 'express-session' {
   interface SessionData {
-    id: string;
+    userId?: string;
   }
 }
 
+// Now augment Express Request to have session typed properly
 declare module 'express' {
   interface Request {
-    session: any;
+    session: Session & { userId?: string };
   }
 }
+
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes

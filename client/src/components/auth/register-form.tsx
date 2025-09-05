@@ -38,7 +38,7 @@ export function RegisterForm({ onClose, onSwitchToLogin }: RegisterFormProps) {
     try {
       await registerUser(data);
       toast({
-        title: "Welcome to LUXE!",
+        title: "Welcome to YB Collection!",
         description: "Your account has been created successfully.",
       });
       onClose();
