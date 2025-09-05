@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Search, ShoppingBag, Menu, X } from "lucide-react";
+import { Search, ShoppingBag, Menu, X, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/hooks/use-cart";
 import { useCartContext } from "@/context/cart-context";
+import { useAuth } from "@/context/auth-context";
+import { UserMenu } from "@/components/account/user-menu";
+import { AuthDialog } from "@/components/auth/auth-dialog";
 
 const categories = [
   { label: "All", value: "all" },
@@ -22,8 +25,10 @@ interface HeaderProps {
 export function Header({ onSearch, onCategoryChange, selectedCategory }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
   const { totalItems } = useCart();
   const { setIsOpen } = useCartContext();
+  const { user } = useAuth();
   const [location] = useLocation();
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -63,7 +68,7 @@ export function Header({ onSearch, onCategoryChange, selectedCategory }: HeaderP
             ))}
           </nav>
           
-          {/* Search and Cart */}
+          {/* Search, Auth, and Cart */}
           <div className="flex items-center space-x-4">
             {/* Desktop Search */}
             <form onSubmit={handleSearchSubmit} className="hidden md:flex items-center bg-muted rounded-lg px-3 py-2">
@@ -88,6 +93,21 @@ export function Header({ onSearch, onCategoryChange, selectedCategory }: HeaderP
             >
               <Search className="h-5 w-5" />
             </Button>
+            
+            {/* Authentication */}
+            {user ? (
+              <UserMenu />
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden md:flex"
+                onClick={() => setIsAuthDialogOpen(true)}
+                data-testid="button-login"
+              >
+                <User className="h-5 w-5" />
+              </Button>
+            )}
             
             {/* Cart Button */}
             <Button
@@ -157,8 +177,31 @@ export function Header({ onSearch, onCategoryChange, selectedCategory }: HeaderP
                 </button>
               ))}
             </nav>
+            
+            {/* Mobile Auth */}
+            {!user && (
+              <div className="pt-4 border-t border-border">
+                <Button
+                  onClick={() => {
+                    setIsAuthDialogOpen(true);
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="w-full"
+                  data-testid="button-mobile-login"
+                >
+                  <User className="h-4 w-4 mr-2" />
+                  Sign In
+                </Button>
+              </div>
+            )}
           </div>
         )}
+        
+        {/* Auth Dialog */}
+        <AuthDialog 
+          isOpen={isAuthDialogOpen} 
+          onClose={() => setIsAuthDialogOpen(false)} 
+        />
       </div>
     </header>
   );

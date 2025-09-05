@@ -1,5 +1,6 @@
-import { type Product, type InsertProduct, type CartItem, type InsertCartItem, type CartItemWithProduct } from "@shared/schema";
+import { type Product, type InsertProduct, type CartItem, type InsertCartItem, type CartItemWithProduct, type User, type InsertUser, type SafeUser } from "@shared/schema";
 import { randomUUID } from "crypto";
+import bcrypt from "bcryptjs";
 
 export interface IStorage {
   // Products
@@ -10,21 +11,30 @@ export interface IStorage {
   getFeaturedProducts(): Promise<Product[]>;
   createProduct(product: InsertProduct): Promise<Product>;
   
+  // Users
+  createUser(user: InsertUser): Promise<SafeUser>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUserById(id: string): Promise<SafeUser | undefined>;
+  verifyPassword(email: string, password: string): Promise<SafeUser | null>;
+  
   // Cart
-  getCartItems(sessionId: string): Promise<CartItemWithProduct[]>;
+  getCartItems(sessionId?: string, userId?: string): Promise<CartItemWithProduct[]>;
   addCartItem(cartItem: InsertCartItem): Promise<CartItem>;
   updateCartItemQuantity(id: string, quantity: number): Promise<CartItem | undefined>;
   removeCartItem(id: string): Promise<boolean>;
-  clearCart(sessionId: string): Promise<boolean>;
+  clearCart(sessionId?: string, userId?: string): Promise<boolean>;
+  mergeSessionCartToUser(sessionId: string, userId: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
   private products: Map<string, Product>;
   private cartItems: Map<string, CartItem>;
+  private users: Map<string, User>;
 
   constructor() {
     this.products = new Map();
     this.cartItems = new Map();
+    this.users = new Map();
     
     // Initialize with sample products
     this.initializeProducts();
@@ -174,9 +184,59 @@ export class MemStorage implements IStorage {
     return product;
   }
 
-  async getCartItems(sessionId: string): Promise<CartItemWithProduct[]> {
+  // User authentication methods
+  async createUser(insertUser: InsertUser): Promise<SafeUser> {
+    const existingUser = await this.getUserByEmail(insertUser.email);
+    if (existingUser) {
+      throw new Error('User with this email already exists');
+    }
+    
+    const hashedPassword = await bcrypt.hash(insertUser.password, 10);
+    const id = randomUUID();
+    const user: User = {
+      ...insertUser,
+      id,
+      password: hashedPassword,
+      createdAt: new Date(),
+    };
+    
+    this.users.set(id, user);
+    
+    const { password, ...safeUser } = user;
+    return safeUser;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(user => user.email === email);
+  }
+
+  async getUserById(id: string): Promise<SafeUser | undefined> {
+    const user = this.users.get(id);
+    if (!user) return undefined;
+    
+    const { password, ...safeUser } = user;
+    return safeUser;
+  }
+
+  async verifyPassword(email: string, password: string): Promise<SafeUser | null> {
+    const user = await this.getUserByEmail(email);
+    if (!user) return null;
+    
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) return null;
+    
+    const { password: _, ...safeUser } = user;
+    return safeUser;
+  }
+
+  async getCartItems(sessionId?: string, userId?: string): Promise<CartItemWithProduct[]> {
     const items = Array.from(this.cartItems.values()).filter(
-      (item) => item.sessionId === sessionId
+      (item) => {
+        if (userId) {
+          return item.userId === userId;
+        }
+        return item.sessionId === sessionId;
+      }
     );
     
     const itemsWithProducts: CartItemWithProduct[] = [];
@@ -193,11 +253,19 @@ export class MemStorage implements IStorage {
   async addCartItem(insertCartItem: InsertCartItem): Promise<CartItem> {
     // Check if item already exists with same product, size, color
     const existingItem = Array.from(this.cartItems.values()).find(
-      (item) => 
-        item.sessionId === insertCartItem.sessionId &&
-        item.productId === insertCartItem.productId &&
-        item.size === insertCartItem.size &&
-        item.color === insertCartItem.color
+      (item) => {
+        if (insertCartItem.userId) {
+          return item.userId === insertCartItem.userId &&
+                 item.productId === insertCartItem.productId &&
+                 item.size === insertCartItem.size &&
+                 item.color === insertCartItem.color;
+        } else {
+          return item.sessionId === insertCartItem.sessionId &&
+                 item.productId === insertCartItem.productId &&
+                 item.size === insertCartItem.size &&
+                 item.color === insertCartItem.color;
+        }
+      }
     );
 
     if (existingItem) {
@@ -212,7 +280,9 @@ export class MemStorage implements IStorage {
         id,
         quantity: insertCartItem.quantity || 1,
         size: insertCartItem.size || null,
-        color: insertCartItem.color || null
+        color: insertCartItem.color || null,
+        sessionId: insertCartItem.sessionId || null,
+        userId: insertCartItem.userId || null
       };
       this.cartItems.set(id, cartItem);
       return cartItem;
@@ -232,14 +302,41 @@ export class MemStorage implements IStorage {
     return this.cartItems.delete(id);
   }
 
-  async clearCart(sessionId: string): Promise<boolean> {
+  async clearCart(sessionId?: string, userId?: string): Promise<boolean> {
     const items = Array.from(this.cartItems.entries()).filter(
-      ([_, item]) => item.sessionId === sessionId
+      ([_, item]) => {
+        if (userId) {
+          return item.userId === userId;
+        }
+        return item.sessionId === sessionId;
+      }
     );
     
     for (const [id, _] of items) {
       this.cartItems.delete(id);
     }
+    
+    return true;
+  }
+
+  async mergeSessionCartToUser(sessionId: string, userId: string): Promise<boolean> {
+    const sessionItems = Array.from(this.cartItems.values()).filter(
+      (item) => item.sessionId === sessionId
+    );
+
+    for (const sessionItem of sessionItems) {
+      // Try to add the session item to the user's cart
+      await this.addCartItem({
+        userId,
+        productId: sessionItem.productId,
+        quantity: sessionItem.quantity,
+        size: sessionItem.size,
+        color: sessionItem.color
+      });
+    }
+
+    // Clear the session cart
+    await this.clearCart(sessionId);
     
     return true;
   }
