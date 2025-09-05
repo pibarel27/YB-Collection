@@ -24,6 +24,14 @@ export default function ProductDetail() {
 
   const { data: product, isLoading } = useQuery<Product>({
     queryKey: ["/api/products", productId],
+    queryFn: async () => {
+      if (!productId) throw new Error('Product ID is required');
+      const response = await fetch(`/api/products/${productId}`, { credentials: 'include' });
+      if (!response.ok) {
+        throw new Error('Failed to fetch product');
+      }
+      return response.json();
+    },
     enabled: !!productId,
   });
 

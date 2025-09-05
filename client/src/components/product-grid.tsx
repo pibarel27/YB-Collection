@@ -13,7 +13,22 @@ interface ProductGridProps {
 
 export function ProductGrid({ category, searchQuery, sortBy, onSortChange }: ProductGridProps) {
   const { data: products = [], isLoading } = useQuery<Product[]>({
-    queryKey: ["/api/products", { category, search: searchQuery }],
+    queryKey: ["/api/products", category, searchQuery],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (category && category !== 'all') {
+        params.append('category', category);
+      }
+      if (searchQuery) {
+        params.append('search', searchQuery);
+      }
+      const url = `/api/products${params.toString() ? '?' + params.toString() : ''}`;
+      const response = await fetch(url, { credentials: 'include' });
+      if (!response.ok) {
+        throw new Error('Failed to fetch products');
+      }
+      return response.json();
+    },
   });
 
   const sortedProducts = [...products].sort((a, b) => {
@@ -27,7 +42,7 @@ export function ProductGrid({ category, searchQuery, sortBy, onSortChange }: Pro
       case "newest":
         return b.id.localeCompare(a.id); // Assuming newer products have higher IDs
       default:
-        return parseFloat(b.featured || "0") - parseFloat(a.featured || "0"); // Featured first
+        return parseFloat(String(b.featured || 0)) - parseFloat(String(a.featured || 0)); // Featured first
     }
   });
 

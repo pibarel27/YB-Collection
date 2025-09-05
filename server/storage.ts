@@ -161,7 +161,15 @@ export class MemStorage implements IStorage {
 
   async createProduct(insertProduct: InsertProduct): Promise<Product> {
     const id = randomUUID();
-    const product: Product = { ...insertProduct, id };
+    const product: Product = {
+      ...insertProduct,
+      id,
+      sizes: insertProduct.sizes as string[],
+      colors: insertProduct.colors as string[],
+      images: insertProduct.images as string[],
+      featured: insertProduct.featured || 0,
+      rating: insertProduct.rating || '0.0'
+    };
     this.products.set(id, product);
     return product;
   }
@@ -194,12 +202,18 @@ export class MemStorage implements IStorage {
 
     if (existingItem) {
       // Update quantity of existing item
-      existingItem.quantity += insertCartItem.quantity;
+      existingItem.quantity += (insertCartItem.quantity || 1);
       return existingItem;
     } else {
       // Create new cart item
       const id = randomUUID();
-      const cartItem: CartItem = { ...insertCartItem, id };
+      const cartItem: CartItem = {
+        ...insertCartItem,
+        id,
+        quantity: insertCartItem.quantity || 1,
+        size: insertCartItem.size || null,
+        color: insertCartItem.color || null
+      };
       this.cartItems.set(id, cartItem);
       return cartItem;
     }
